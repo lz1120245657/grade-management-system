@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.GradeMapper">
+
+    <select id="selectGradeQuery" resultType="com.jxust.grade.vo.GradeRecordVO">
+        SELECT g.id, g.offering_id, g.student_id, s.student_no, s.name AS student_name, c.class_name,
+               m.major_name, d.dept_name, co.course_code, co.course_name, co.credit, t.name AS teacher_name,
+               sem.semester_code, sem.name AS semester_name,
+               g.usual_score, g.exam_score, g.total_score, g.grade_point, g.grade_level,
+               g.status, g.review_comment, g.submit_time, g.review_time, g.update_time
+        FROM grade g
+        JOIN course_offering o ON g.offering_id = o.id
+        JOIN course co ON o.course_id = co.id
+        JOIN department d ON co.dept_id = d.id
+        JOIN teacher t ON o.teacher_id = t.id
+        JOIN semester sem ON o.semester_id = sem.id
+        JOIN student s ON g.student_id = s.id
+        JOIN class_info c ON s.class_id = c.id
+        JOIN major m ON c.major_id = m.id
+        <where>
+            <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+            <if test="deptId != null">AND co.dept_id = #{deptId}</if>
+            <if test="courseId != null">AND o.course_id = #{courseId}</if>
+            <if test="teacherId != null">AND o.teacher_id = #{teacherId}</if>
+            <if test="classId != null">AND s.class_id = #{classId}</if>
+            <if test="status != null and status != ''">AND g.status = #{status}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (s.student_no LIKE CONCAT('%', #{keyword}, '%') OR s.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR co.course_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY sem.start_date DESC, s.student_no, co.course_code
+    </select>
+
+    <select id="selectStudentGrades" resultType="com.jxust.grade.vo.StudentGradeVO">
+        SELECT g.id AS grade_id, g.offering_id, o.semester_id, sem.semester_code, sem.name AS semester_name,
+               co.course_code, co.course_name, co.course_type, co.credit, d.dept_name, t.name AS teacher_name,
+               g.usual_score, g.exam_score, g.total_score, g.grade_point, g.grade_level
+        FROM grade g
+        JOIN course_offering o ON g.offering_id = o.id
+        JOIN course co ON o.course_id = co.id
+        JOIN department d ON co.dept_id = d.id
+        JOIN teacher t ON o.teacher_id = t.id
+        JOIN semester sem ON o.semester_id = sem.id
+        WHERE g.student_id = #{studentId} AND g.status = 'PUBLISHED'
+        <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        ORDER BY sem.start_date, co.course_code
+    </select>
+</mapper>

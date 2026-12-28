@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.SemesterMapper">
+
+    <select id="selectListWithCount" resultType="com.jxust.grade.entity.Semester">
+        SELECT s.*,
+               (SELECT COUNT(*) FROM course_offering o WHERE o.semester_id = s.id) AS offering_count
+        FROM semester s
+        ORDER BY s.start_date DESC
+    </select>
+</mapper>

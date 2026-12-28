@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.StatsMapper">
+
+    <select id="countBase" resultType="java.util.LinkedHashMap">
+        SELECT
+            (SELECT COUNT(*) FROM student WHERE status = '在读') AS studentCount,
+            (SELECT COUNT(*) FROM teacher) AS teacherCount,
+            (SELECT COUNT(*) FROM course) AS courseCount,
+            (SELECT COUNT(*) FROM class_info) AS classCount,
+            (SELECT COUNT(*) FROM major) AS majorCount,
+            (SELECT COUNT(*) FROM course_offering) AS offeringCount
+    </select>
+
+    <select id="selectDeptStats" resultType="com.jxust.grade.vo.DeptStatVO">
+        SELECT d.id AS dept_id, d.dept_name,
+               COUNT(g.total_score) AS grade_count,
+               ROUND(AVG(g.total_score), 1) AS avg_score,
+               COALESCE(ROUND(SUM(CASE WHEN g.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(g.total_score), 0), 1), 0) AS pass_rate,
+               COALESCE(ROUND(SUM(CASE WHEN g.total_score >= 90 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(g.total_score), 0), 1), 0) AS excellent_rate,
+               COALESCE(ROUND(SUM(CASE WHEN g.total_score &lt; 60 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(g.total_score), 0), 1), 0) AS fail_rate
+        FROM department d
+        LEFT JOIN course c ON c.dept_id = d.id
+        LEFT JOIN course_offering o ON o.course_id = c.id
+            <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        LEFT JOIN grade g ON g.offering_id = o.id AND g.status = 'PUBLISHED' AND g.total_score IS NOT NULL
+        GROUP BY d.id, d.dept_name
+        ORDER BY avg_score DESC
+    </select>
+
+    <select id="selectScoreDistribution" resultType="com.jxust.grade.vo.DistVO">
+        SELECT
+            COALESCE(SUM(CASE WHEN g.total_score &lt; 60 THEN 1 ELSE 0 END), 0) AS fail_count,
+            COALESCE(SUM(CASE WHEN g.total_score >= 60 AND g.total_score &lt; 70 THEN 1 ELSE 0 END), 0) AS pass_count,
+            COALESCE(SUM(CASE WHEN g.total_score >= 70 AND g.total_score &lt; 80 THEN 1 ELSE 0 END), 0) AS average_count,
+            COALESCE(SUM(CASE WHEN g.total_score >= 80 AND g.total_score &lt; 90 THEN 1 ELSE 0 END), 0) AS good_count,
+            COALESCE(SUM(CASE WHEN g.total_score >= 90 THEN 1 ELSE 0 END), 0) AS excellent_count
+        FROM grade g
+        JOIN course_offering o ON g.offering_id = o.id
+        WHERE g.total_score IS NOT NULL
+        <if test="publishedOnly">AND g.status = 'PUBLISHED'</if>
+        <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        <if test="teacherId != null">AND o.teacher_id = #{teacherId}</if>
+        <if test="offeringId != null">AND o.id = #{offeringId}</if>
+    </select>
+
+    <select id="selectCourseStats" resultType="com.jxust.grade.vo.CourseStatVO">
+        SELECT c.id AS course_id, c.course_code, c.course_name, c.credit, d.dept_name,
+               COUNT(*) AS student_count,
+               ROUND(AVG(g.total_score), 1) AS avg_score,
+               ROUND(SUM(CASE WHEN g.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS pass_rate,
+               ROUND(SUM(CASE WHEN g.total_score >= 90 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS excellent_rate,
+               MAX(g.total_score) AS max_score, MIN(g.total_score) AS min_score
+        FROM grade g
+        JOIN course_offering o ON g.offering_id = o.id
+        JOIN course c ON o.course_id = c.id
+        JOIN department d ON c.dept_id = d.id
+        WHERE g.status = 'PUBLISHED' AND g.total_score IS NOT NULL
+        <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        GROUP BY c.id, c.course_code, c.course_name, c.credit, d.dept_name
+        ORDER BY avg_score DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectClassStats" resultType="com.jxust.grade.vo.ClassStatVO">
+        SELECT c.id AS class_id, c.class_name, m.major_name, d.dept_name,
+               COUNT(*) AS student_count,
+               ROUND(AVG(g.total_score), 1) AS avg_score,
+               ROUND(SUM(CASE WHEN g.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS pass_rate
+        FROM grade g
+        JOIN course_offering o ON g.offering_id = o.id
+        JOIN student s ON g.student_id = s.id
+        JOIN class_info c ON s.class_id = c.id
+        JOIN major m ON c.major_id = m.id
+        JOIN department d ON m.dept_id = d.id
+        WHERE g.status = 'PUBLISHED' AND g.total_score IS NOT NULL
+        <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        GROUP BY c.id, c.class_name, m.major_name, d.dept_name
+        ORDER BY avg_score DESC
+    </select>
+
+    <select id="selectGradeSummary" resultType="com.jxust.grade.vo.GradeSummaryVO">
+        SELECT COUNT(*) AS graded_count,
+               ROUND(AVG(g.total_score), 1) AS avg_score,
+               ROUND(SUM(CASE WHEN g.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS pass_rate,
+               ROUND(SUM(CASE WHEN g.total_score >= 90 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS excellent_rate,
+               MAX(g.total_score) AS max_score, MIN(g.total_score) AS min_score
+        FROM grade g
+        JOIN course_offering o ON g.offering_id = o.id
+        WHERE g.total_score IS NOT NULL
+        <if test="publishedOnly">AND g.status = 'PUBLISHED'</if>
+        <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        <if test="teacherId != null">AND o.teacher_id = #{teacherId}</if>
+    </select>
+
+    <select id="selectTeacherOfferingStats" resultType="com.jxust.grade.vo.TeacherOfferingStatVO">
+        SELECT o.id AS offering_id, c.course_name, sem.name AS semester_name, sem.semester_code,
+               COUNT(g.total_score) AS graded_count,
+               ROUND(AVG(g.total_score), 1) AS avg_score,
+               COALESCE(ROUND(SUM(CASE WHEN g.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(g.total_score), 0), 1), 0) AS pass_rate,
+               COALESCE(ROUND(SUM(CASE WHEN g.total_score >= 90 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(g.total_score), 0), 1), 0) AS excellent_rate,
+               MAX(g.total_score) AS max_score, MIN(g.total_score) AS min_score
+        FROM course_offering o
+        JOIN course c ON o.course_id = c.id
+        JOIN semester sem ON o.semester_id = sem.id
+        LEFT JOIN grade g ON g.offering_id = o.id AND g.total_score IS NOT NULL
+        WHERE o.teacher_id = #{teacherId}
+        <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        GROUP BY o.id, c.course_name, sem.name, sem.semester_code, sem.start_date
+        ORDER BY sem.start_date DESC, o.id
+    </select>
+
+    <select id="selectStudentRankPool" resultType="com.jxust.grade.vo.StudentRankPoolVO">
+        SELECT s.id AS student_id, s.class_id, c.major_id,
+               ROUND(SUM(g.total_score * co.credit) / SUM(co.credit), 4) AS wa
+        FROM grade g
+        JOIN student s ON g.student_id = s.id
+        JOIN class_info c ON s.class_id = c.id
+        JOIN course_offering o ON g.offering_id = o.id
+        JOIN course co ON o.course_id = co.id
+        WHERE g.status = 'PUBLISHED' AND g.total_score IS NOT NULL
+        <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+        GROUP BY s.id, s.class_id, c.major_id
+    </select>
+</mapper>

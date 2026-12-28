@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.CourseOfferingMapper">
+
+    <sql id="offeringCols">
+        o.*, c.course_code, c.course_name, c.credit, c.hours, c.course_type, c.dept_id, d.dept_name,
+        t.teacher_no, t.name AS teacher_name, sem.name AS semester_name, sem.semester_code,
+        (SELECT COUNT(*) FROM enrollment e WHERE e.offering_id = o.id) AS enrolled_count,
+        (SELECT COUNT(*) FROM grade g WHERE g.offering_id = o.id AND g.total_score IS NOT NULL) AS entered_count,
+        (SELECT COUNT(*) FROM grade g WHERE g.offering_id = o.id AND g.total_score IS NOT NULL) AS graded_count,
+        (SELECT COUNT(*) FROM grade g WHERE g.offering_id = o.id AND g.status = 'SUBMITTED') AS submitted_count,
+        (SELECT COUNT(*) FROM grade g WHERE g.offering_id = o.id AND g.status = 'PUBLISHED') AS published_count,
+        (SELECT COUNT(*) FROM grade g WHERE g.offering_id = o.id AND g.status = 'REJECTED') AS rejected_count,
+        CASE
+            WHEN (SELECT COUNT(*) FROM grade gs WHERE gs.offering_id = o.id AND gs.status = 'SUBMITTED') > 0 THEN 'SUBMITTED'
+            WHEN (SELECT COUNT(*) FROM grade gr WHERE gr.offering_id = o.id AND gr.status = 'REJECTED') > 0 THEN 'REJECTED'
+            WHEN (SELECT COUNT(*) FROM grade gp WHERE gp.offering_id = o.id) > 0
+                 AND (SELECT COUNT(*) FROM grade gp2 WHERE gp2.offering_id = o.id AND gp2.status = 'PUBLISHED')
+                     = (SELECT COUNT(*) FROM grade gp3 WHERE gp3.offering_id = o.id) THEN 'PUBLISHED'
+            ELSE 'DRAFT'
+        END AS grade_status
+    </sql>
+
+    <select id="selectOfferingPage" resultType="com.jxust.grade.entity.CourseOffering">
+        SELECT * FROM (
+            SELECT <include refid="offeringCols"/>
+            FROM course_offering o
+            JOIN course c ON o.course_id = c.id
+            JOIN department d ON c.dept_id = d.id
+            JOIN teacher t ON o.teacher_id = t.id
+            JOIN semester sem ON o.semester_id = sem.id
+            <where>
+                <if test="semesterId != null">AND o.semester_id = #{semesterId}</if>
+                <if test="teacherId != null">AND o.teacher_id = #{teacherId}</if>
+                <if test="deptId != null">AND c.dept_id = #{deptId}</if>
+                <if test="keyword != null and keyword != ''">
+                    AND (c.course_name LIKE CONCAT('%', #{keyword}, '%')
+                         OR c.course_code LIKE CONCAT('%', #{keyword}, '%')
+                         OR t.name LIKE CONCAT('%', #{keyword}, '%'))
+                </if>
+            </where>
+        ) x
+        <where>
+            <if test="gradeStatus != null and gradeStatus != ''">AND x.grade_status = #{gradeStatus}</if>
+        </where>
+        ORDER BY x.semester_id DESC, x.id DESC
+    </select>
+
+    <select id="selectOfferingDetail" resultType="com.jxust.grade.entity.CourseOffering">
+        SELECT <include refid="offeringCols"/>
+        FROM course_offering o
+        JOIN course c ON o.course_id = c.id
+        JOIN department d ON c.dept_id = d.id
+        JOIN teacher t ON o.teacher_id = t.id
+        JOIN semester sem ON o.semester_id = sem.id
+        WHERE o.id = #{id}
+    </select>
+
+    <select id="selectOfferingStudents" resultType="com.jxust.grade.entity.Enrollment">
+        SELECT e.id, e.offering_id, e.student_id, e.enroll_time,
+               s.student_no, s.name AS student_name, s.gender, c.class_name,
+               g.id AS grade_id, g.usual_score, g.exam_score, g.total_score, g.grade_point, g.grade_level,
+               COALESCE(g.status, 'DRAFT') AS grade_status, g.review_comment, g.update_time
+        FROM enrollment e
+        JOIN student s ON e.student_id = s.id
+        JOIN class_info c ON s.class_id = c.id
+        LEFT JOIN grade g ON g.offering_id = e.offering_id AND g.student_id = e.student_id
+        WHERE e.offering_id = #{offeringId}
+        ORDER BY s.student_no
+    </select>
+</mapper>

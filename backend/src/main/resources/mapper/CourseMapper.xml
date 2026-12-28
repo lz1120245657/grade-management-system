@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.CourseMapper">
+
+    <select id="selectCoursePage" resultType="com.jxust.grade.entity.Course">
+        SELECT c.*, d.dept_name,
+               (SELECT COUNT(*) FROM course_offering o WHERE o.course_id = c.id) AS offering_count
+        FROM course c
+        JOIN department d ON c.dept_id = d.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (c.course_name LIKE CONCAT('%', #{keyword}, '%') OR c.course_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="deptId != null">AND c.dept_id = #{deptId}</if>
+            <if test="courseType != null and courseType != ''">AND c.course_type = #{courseType}</if>
+        </where>
+        ORDER BY c.course_code
+    </select>
+
+    <select id="selectOptions" resultType="com.jxust.grade.entity.Course">
+        SELECT c.*, d.dept_name
+        FROM course c
+        JOIN department d ON c.dept_id = d.id
+        ORDER BY c.course_code
+    </select>
+</mapper>

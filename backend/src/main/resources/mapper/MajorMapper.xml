@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.MajorMapper">
+
+    <select id="selectMajorPage" resultType="com.jxust.grade.entity.Major">
+        SELECT m.*, d.dept_name,
+               (SELECT COUNT(*) FROM class_info c WHERE c.major_id = m.id) AS class_count,
+               (SELECT COUNT(*) FROM student s
+                  JOIN class_info c2 ON s.class_id = c2.id
+                 WHERE c2.major_id = m.id) AS student_count
+        FROM major m
+        JOIN department d ON m.dept_id = d.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (m.major_name LIKE CONCAT('%', #{keyword}, '%') OR m.major_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="deptId != null">AND m.dept_id = #{deptId}</if>
+        </where>
+        ORDER BY m.id
+    </select>
+
+    <select id="selectOptions" resultType="com.jxust.grade.entity.Major">
+        SELECT m.*, d.dept_name
+        FROM major m
+        JOIN department d ON m.dept_id = d.id
+        <where>
+            <if test="deptId != null">AND m.dept_id = #{deptId}</if>
+        </where>
+        ORDER BY m.id
+    </select>
+</mapper>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.ClassInfoMapper">
+
+    <select id="selectClassPage" resultType="com.jxust.grade.entity.ClassInfo">
+        SELECT c.*, m.major_name, d.dept_name,
+               (SELECT COUNT(*) FROM student s WHERE s.class_id = c.id) AS student_count
+        FROM class_info c
+        JOIN major m ON c.major_id = m.id
+        JOIN department d ON m.dept_id = d.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (c.class_name LIKE CONCAT('%', #{keyword}, '%') OR c.class_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="majorId != null">AND c.major_id = #{majorId}</if>
+            <if test="deptId != null">AND m.dept_id = #{deptId}</if>
+            <if test="grade != null">AND c.grade = #{grade}</if>
+        </where>
+        ORDER BY c.grade DESC, c.id
+    </select>
+
+    <select id="selectOptions" resultType="com.jxust.grade.entity.ClassInfo">
+        SELECT c.*, m.major_name, d.dept_name,
+               (SELECT COUNT(*) FROM student s WHERE s.class_id = c.id) AS student_count
+        FROM class_info c
+        JOIN major m ON c.major_id = m.id
+        JOIN department d ON m.dept_id = d.id
+        <where>
+            <if test="majorId != null">AND c.major_id = #{majorId}</if>
+            <if test="grade != null">AND c.grade = #{grade}</if>
+        </where>
+        ORDER BY c.grade DESC, c.id
+    </select>
+</mapper>

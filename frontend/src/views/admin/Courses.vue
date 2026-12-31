@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>课程管理</h2>
-        <p class="sub">维护学校课程库，包括课程编码、学分、学时与课程性质，课程通过“教学班”在具体学期开设</p>
+        <p class="sub">维护学校课程库，包括课程编码、学分、学时、课程性质与成绩比例；平时占比与期末占比合计为 100%</p>
       </div>
       <div class="page-head-actions">
         <el-button type="primary" :icon="Plus" @click="openCreate">新增课程</el-button>
@@ -39,6 +39,11 @@
         <el-table-column prop="courseType" label="课程性质" width="96" align="center">
           <template #default="{ row }">
             <el-tag :type="row.courseType === '必修' ? 'primary' : row.courseType === '选修' ? 'success' : 'warning'" effect="light" size="small" round>{{ row.courseType }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="成绩比例" width="180" align="center">
+          <template #default="{ row }">
+            <span class="ratio-text">平时 {{ fmtRatio(row.usualRatio) }}% · 期末 {{ fmtRatio(row.examRatio) }}%</span>
           </template>
         </el-table-column>
         <el-table-column prop="offeringCount" label="开课次数" width="90" align="center" />
@@ -102,6 +107,25 @@
               <el-input-number v-model="form.hours" :min="8" :max="200" :step="8" style="width: 100%" />
             </el-form-item>
           </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="平时占比" prop="usualRatio">
+              <el-input-number v-model="form.usualRatio" :min="0" :max="100" :step="5" :precision="0" style="width: 100%" @change="onUsualChange" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="期末占比" prop="examRatio">
+              <el-input-number v-model="form.examRatio" :min="0" :max="100" :step="5" :precision="0" style="width: 100%" @change="onExamChange" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="24">
+            <el-alert
+              type="info"
+              :closable="false"
+              show-icon
+              style="margin-bottom: 16px"
+              title="成绩比例单位为 %，两者之和必须等于 100%。修改后新保存的成绩按新比例计算，本课程草稿及已驳回成绩会自动重算，已提交、已发布成绩保持不变。"
+            />
+          </el-col>
           <el-col :span="24">
             <el-form-item label="课程简介" prop="description">
               <el-input v-model="form.description" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="简要介绍课程内容与教学目标" />
@@ -133,7 +157,7 @@ const query = reactive({ page: 1, size: 10, keyword: '', deptId: null, courseTyp
 const dialog = ref(false)
 const saving = ref(false)
 const formRef = ref(null)
-const emptyForm = () => ({ id: null, courseCode: '', courseName: '', deptId: null, credit: 3.0, hours: 48, courseType: '必修', description: '' })
+const emptyForm = () => ({ id: null, courseCode: '', courseName: '', deptId: null, credit: 3.0, hours: 48, courseType: '必修', usualRatio: 30, examRatio: 70, description: '' })
 const form = reactive(emptyForm())
 
 const rules = {
@@ -141,7 +165,25 @@ const rules = {
   courseName: [{ required: true, message: '请输入课程名称', trigger: 'blur' }],
   deptId: [{ required: true, message: '请选择开课学院', trigger: 'change' }],
   credit: [{ required: true, message: '请输入学分', trigger: 'blur' }],
-  courseType: [{ required: true, message: '请选择课程性质', trigger: 'change' }]
+  courseType: [{ required: true, message: '请选择课程性质', trigger: 'change' }],
+  usualRatio: [{ type: 'number', required: true, message: '请输入平时成绩占比', trigger: 'change' }],
+  examRatio: [{ type: 'number', required: true, message: '请输入期末成绩占比', trigger: 'change' }]
+}
+
+function fmtRatio(v) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return '30'
+  return Number.isInteger(n) ? String(n) : n.toFixed(1)
+}
+
+function onUsualChange(v) {
+  const n = Number(v)
+  if (Number.isFinite(n)) form.examRatio = Math.max(0, Math.min(100, Math.round(100 - n)))
+}
+
+function onExamChange(v) {
+  const n = Number(v)
+  if (Number.isFinite(n)) form.usualRatio = Math.max(0, Math.min(100, Math.round(100 - n)))
 }
 
 async function load() {
@@ -174,13 +216,24 @@ function openCreate() {
 }
 
 function openEdit(row) {
-  Object.assign(form, emptyForm(), row)
+  Object.assign(form, emptyForm(), row, {
+    usualRatio: row.usualRatio ?? 30,
+    examRatio: row.examRatio ?? 70
+  })
   dialog.value = true
 }
 
 async function submit() {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
+  if (form.usualRatio === null || form.usualRatio === undefined || form.examRatio === null || form.examRatio === undefined) {
+    ElMessage.warning('请填写完整的平时占比和期末占比')
+    return
+  }
+  if (Number(form.usualRatio) + Number(form.examRatio) !== 100) {
+    ElMessage.warning('平时占比与期末占比之和必须等于 100%')
+    return
+  }
   saving.value = true
   try {
     if (form.id) {
@@ -223,3 +276,11 @@ onMounted(async () => {
   load()
 })
 </script>
+
+<style scoped>
+.ratio-text {
+  font-size: 12.5px;
+  color: #475569;
+  white-space: nowrap;
+}
+</style>

@@ -10,9 +10,11 @@ import com.jxust.grade.common.ScoreUtil;
 import com.jxust.grade.common.UserContext;
 import com.jxust.grade.dto.GradeSaveRequest;
 import com.jxust.grade.dto.ReviewRequest;
+import com.jxust.grade.entity.Course;
 import com.jxust.grade.entity.CourseOffering;
 import com.jxust.grade.entity.Enrollment;
 import com.jxust.grade.entity.Grade;
+import com.jxust.grade.mapper.CourseMapper;
 import com.jxust.grade.mapper.CourseOfferingMapper;
 import com.jxust.grade.mapper.GradeMapper;
 import com.jxust.grade.vo.GradeRecordVO;
@@ -47,6 +49,7 @@ public class GradeService {
 
     private final GradeMapper gradeMapper;
     private final CourseOfferingMapper offeringMapper;
+    private final CourseMapper courseMapper;
 
     /**
      * 查询教学班成绩录入单（含学生名单与成绩）
@@ -62,11 +65,14 @@ public class GradeService {
         if (!admin && !owner) {
             throw new BusinessException(403, "无权查看该教学班成绩");
         }
+        Course course = requireCourse(offering.getCourseId());
         List<Enrollment> students = offeringMapper.selectOfferingStudents(offeringId);
         GradeSheetVO vo = new GradeSheetVO();
         vo.setOffering(offering);
         vo.setStudents(students);
         vo.setOwner(owner);
+        vo.setUsualRatio(course.getUsualRatio());
+        vo.setExamRatio(course.getExamRatio());
         boolean editableStatus = "DRAFT".equals(offering.getGradeStatus()) || "REJECTED".equals(offering.getGradeStatus());
         vo.setCanEdit(owner && editableStatus);
         return vo;
@@ -97,9 +103,10 @@ public class GradeService {
             throw new BusinessException("教学班不存在");
         }
         checkTeacherEditable(offering);
+        Course course = requireCourse(offering.getCourseId());
         for (GradeSaveRequest req : list) {
             req.setOfferingId(offeringId);
-            updateGrade(req);
+            updateGrade(req, course.getUsualRatio(), course.getExamRatio());
         }
     }
 
@@ -286,7 +293,19 @@ public class GradeService {
             throw new BusinessException("教学班不存在");
         }
         checkTeacherEditable(offering);
-        updateGrade(req);
+        Course course = requireCourse(offering.getCourseId());
+        updateGrade(req, course.getUsualRatio(), course.getExamRatio());
+    }
+
+    private Course requireCourse(Long courseId) {
+        Course course = courseMapper.selectById(courseId);
+        if (course == null) {
+            throw new BusinessException("课程不存在");
+        }
+        if (course.getUsualRatio() == null || course.getExamRatio() == null) {
+            throw new BusinessException("课程成绩比例尚未配置，请联系教务管理员");
+        }
+        return course;
     }
 
     private void checkTeacherEditable(CourseOffering offering) {
@@ -302,7 +321,7 @@ public class GradeService {
         }
     }
 
-    private void updateGrade(GradeSaveRequest req) {
+    private void updateGrade(GradeSaveRequest req, BigDecimal usualRatio, BigDecimal examRatio) {
         Grade grade = gradeMapper.selectOne(new LambdaQueryWrapper<Grade>()
                 .eq(Grade::getOfferingId, req.getOfferingId())
                 .eq(Grade::getStudentId, req.getStudentId()));
@@ -312,7 +331,7 @@ public class GradeService {
         if (!"DRAFT".equals(grade.getStatus()) && !"REJECTED".equals(grade.getStatus())) {
             throw new BusinessException("成绩当前状态不允许修改");
         }
-        BigDecimal total = ScoreUtil.calcTotal(req.getUsualScore(), req.getExamScore());
+        BigDecimal total = ScoreUtil.calcTotal(req.getUsualScore(), req.getExamScore(), usualRatio, examRatio);
         grade.setUsualScore(req.getUsualScore());
         grade.setExamScore(req.getExamScore());
         grade.setTotalScore(total);

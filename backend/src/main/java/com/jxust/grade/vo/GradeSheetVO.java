@@ -4,6 +4,7 @@ import com.jxust.grade.entity.CourseOffering;
 import com.jxust.grade.entity.Enrollment;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -17,4 +18,8 @@ public class GradeSheetVO {
     private Boolean canEdit;
     /** 当前用户是否为该教学班授课教师 */
     private Boolean owner;
+    /** 本课程平时成绩占比（%） */
+    private BigDecimal usualRatio;
+    /** 本课程期末成绩占比（%） */
+    private BigDecimal examRatio;
 }

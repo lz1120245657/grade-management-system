@@ -52,7 +52,7 @@
           <el-progress :percentage="pct" :stroke-width="9" :color="pct === 100 ? '#22b573' : '#3d6df2'" />
         </div>
         <div class="pc-rules">
-          <div class="pc-rule"><span>总评计算</span><b>平时 × 30% + 期末 × 70%（保留 1 位小数）</b></div>
+          <div class="pc-rule"><span>总评计算</span><b>平时 × {{ usualRatioText }}% + 期末 × {{ examRatioText }}%（按本课程设置，保留 1 位小数）</b></div>
           <div class="pc-rule"><span>等级划分</span><b>优秀 ≥90 · 良好 ≥80 · 中等 ≥70 · 及格 ≥60 · 不及格 &lt;60</b></div>
           <div class="pc-rule"><span>绩点规则</span><b>90→4.0　85→3.7　82→3.3　78→3.0　75→2.7　72→2.3　68→2.0　64→1.5　60→1.0</b></div>
         </div>
@@ -75,7 +75,7 @@
             <template #default="{ row }"><b style="color: var(--c-ink)">{{ row.studentName }}</b></template>
           </el-table-column>
           <el-table-column prop="className" label="班级" width="100" />
-          <el-table-column label="平时成绩（30%）" width="150" align="center">
+          <el-table-column :label="`平时成绩（${usualRatioText}%）`" width="150" align="center">
             <template #default="{ row }">
               <el-input-number
                 v-if="canEdit"
@@ -92,7 +92,7 @@
               <span v-else class="score-text">{{ fmtScore(row._u) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="期末成绩（70%）" width="150" align="center">
+          <el-table-column :label="`期末成绩（${examRatioText}%）`" width="150" align="center">
             <template #default="{ row }">
               <el-input-number
                 v-if="canEdit"
@@ -204,6 +204,22 @@ const submitting = ref(false)
 const offering = computed(() => sheet.value?.offering || null)
 const canEdit = computed(() => !!sheet.value?.canEdit)
 
+function ratioText(v, fallback) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return String(fallback)
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(1)))
+}
+const usualRatio = computed(() => {
+  const n = Number(sheet.value?.usualRatio)
+  return Number.isFinite(n) ? n : 30
+})
+const examRatio = computed(() => {
+  const n = Number(sheet.value?.examRatio)
+  return Number.isFinite(n) ? n : 70
+})
+const usualRatioText = computed(() => ratioText(sheet.value?.usualRatio, 30))
+const examRatioText = computed(() => ratioText(sheet.value?.examRatio, 70))
+
 const rejectComment = computed(() => {
   const hit = (sheet.value?.students || []).find((s) => s.reviewComment)
   return hit?.reviewComment || ''
@@ -224,7 +240,8 @@ function sameVal(a, b) {
 }
 function rowTotal(row) {
   if (!isNum(row._u) || !isNum(row._e)) return null
-  return Math.round((Number(row._u) * 0.3 + Number(row._e) * 0.7) * 10) / 10
+  const weighted = (Number(row._u) * usualRatio.value + Number(row._e) * examRatio.value) / 100
+  return Math.round((weighted + Number.EPSILON) * 10) / 10
 }
 function rowLevel(row) {
   const t = rowTotal(row)

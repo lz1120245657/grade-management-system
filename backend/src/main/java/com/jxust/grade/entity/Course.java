@@ -31,6 +31,12 @@ public class Course {
     @DecimalMin(value = "0.5", message = "学分不能小于0.5")
     @DecimalMax(value = "10.0", message = "学分不能大于10")
     private BigDecimal credit;
+    @DecimalMin(value = "0", message = "平时成绩比例不能小于0")
+    @DecimalMax(value = "100", message = "平时成绩比例不能大于100")
+    private BigDecimal usualRatio;
+    @DecimalMin(value = "0", message = "期末成绩比例不能小于0")
+    @DecimalMax(value = "100", message = "期末成绩比例不能大于100")
+    private BigDecimal examRatio;
     private Integer hours;
     private String courseType;
     private String description;

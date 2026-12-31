@@ -66,7 +66,7 @@
       <div class="card">
         <div class="card-title">
           <span class="t">学生成绩明细</span>
-          <span class="muted" style="font-weight: 400; font-size: 12.5px">总评 = 平时 × 30% + 期末 × 70%</span>
+          <span class="muted" style="font-weight: 400; font-size: 12.5px">总评 = 平时 × {{ usualRatioText }}% + 期末 × {{ examRatioText }}%</span>
         </div>
         <el-table :data="sheet?.students || []" stripe style="width: 100%">
           <el-table-column type="index" label="#" width="50" align="center" />
@@ -180,6 +180,14 @@ const sheet = ref(null)
 const stats = ref(null)
 
 const offering = computed(() => sheet.value?.offering || null)
+
+function ratioText(v, fallback) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return String(fallback)
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(1)))
+}
+const usualRatioText = computed(() => ratioText(sheet.value?.usualRatio, 30))
+const examRatioText = computed(() => ratioText(sheet.value?.examRatio, 70))
 const totalStudents = computed(() => sheet.value?.students?.length || 0)
 const rejectComment = computed(() => {
   const list = sheet.value?.students || []
